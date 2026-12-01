@@ -1,16 +1,25 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { HomePage } from './components/HomePage';
 import { CollegePage } from './components/CollegePage';
 import { CompaniesPage } from './components/CompaniesPage';
 import { ComicLightboxProvider } from './components/common/ComicLightboxContext';
 import { ComicLightboxModal } from './components/common/ComicLightboxModal';
+import { ProjectModal } from './components/common/ProjectModal';
+import { CompanyEnquiryModal } from './components/common/CompanyEnquiryModal';
 import { scrollToTarget } from './motion/lenisManager';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
+const CollegePresentation = lazy(
+  () => import('./presentations/colleges/CollegePresentation')
+);
+const OrganizationPresentation = lazy(
+  () => import('./presentations/organizations/OrganizationPresentation')
+);
+
 gsap.registerPlugin(ScrollTrigger);
 
-export type AppPage = 'home' | 'colleges' | 'companies';
+export type AppPage = 'home' | 'colleges' | 'companies' | 'for-colleges' | 'for-orgs';
 
 function getInitialPage(): AppPage {
   if (typeof window === 'undefined') return 'home';
@@ -21,6 +30,20 @@ function getInitialPage(): AppPage {
   }
   const hash = window.location.hash.toLowerCase();
 
+  if (
+    path.startsWith('/for-colleges') ||
+    hash === '#for-colleges' ||
+    hash.startsWith('#/for-colleges')
+  ) {
+    return 'for-colleges';
+  }
+  if (
+    path.startsWith('/for-orgs') ||
+    hash === '#for-orgs' ||
+    hash.startsWith('#/for-orgs')
+  ) {
+    return 'for-orgs';
+  }
   if (
     path.startsWith('/companies') ||
     hash === '#companies' ||
@@ -43,6 +66,10 @@ function getInitialPage(): AppPage {
 
 function getPageTitle(page: AppPage): string {
   switch (page) {
+    case 'for-colleges':
+      return 'APEX LMS for Colleges // Interactive Presentation — ARTIFURA';
+    case 'for-orgs':
+      return 'APEX LMS for Organizations // Interactive Presentation — ARTIFURA';
     case 'companies':
       return 'ARTIFURA for Companies';
     case 'colleges':
@@ -55,6 +82,9 @@ function getPageTitle(page: AppPage): string {
 
 export function App() {
   const [currentPage, setCurrentPage] = useState<AppPage>(getInitialPage);
+  const [presentationInquiry, setPresentationInquiry] = useState<
+    null | 'college' | 'business' | 'startup' | 'enterprise'
+  >(null);
 
   useEffect(() => {
     const handleLocationChange = () => {
@@ -87,7 +117,11 @@ export function App() {
     const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
     const prefix = base || '';
 
-    if (page === 'companies') {
+    if (page === 'for-colleges') {
+      window.history.pushState(null, '', prefix + '/for-colleges');
+    } else if (page === 'for-orgs') {
+      window.history.pushState(null, '', prefix + '/for-orgs');
+    } else if (page === 'companies') {
       window.history.pushState(null, '', prefix + '/companies' + hash);
     } else if (page === 'colleges') {
       window.history.pushState(null, '', prefix + '/colleges' + hash);
@@ -96,6 +130,10 @@ export function App() {
     }
 
     document.title = getPageTitle(page);
+
+    if (page === 'for-colleges' || page === 'for-orgs') {
+      return;
+    }
 
     if (targetSection && !isHeroTarget) {
       setTimeout(() => {
@@ -110,6 +148,58 @@ export function App() {
       ScrollTrigger.refresh();
     }, 200);
   };
+
+  if (currentPage === 'for-colleges' || currentPage === 'for-orgs') {
+    return (
+      <>
+        <Suspense
+          fallback={
+            <div
+              style={{
+                position: 'fixed',
+                inset: 0,
+                background: '#080808',
+                color: '#F5D76E',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.8rem',
+                letterSpacing: '0.2em',
+              }}
+            >
+              INITIALIZING APEX LMS PRESENTATION...
+            </div>
+          }
+        >
+          {currentPage === 'for-colleges' ? (
+            <CollegePresentation
+              onExit={() => handleNavigate('home')}
+              onSwitchPresentation={(route) => handleNavigate(route)}
+              onOpenInquiry={(type) => setPresentationInquiry(type)}
+            />
+          ) : (
+            <OrganizationPresentation
+              onExit={() => handleNavigate('home')}
+              onSwitchPresentation={(route) => handleNavigate(route)}
+              onOpenInquiry={(type) => setPresentationInquiry(type)}
+            />
+          )}
+        </Suspense>
+
+        <ProjectModal
+          isOpen={presentationInquiry === 'college' || presentationInquiry === 'business'}
+          onClose={() => setPresentationInquiry(null)}
+          initialType={presentationInquiry === 'business' ? 'business' : 'college'}
+        />
+        <CompanyEnquiryModal
+          isOpen={presentationInquiry === 'startup' || presentationInquiry === 'enterprise'}
+          onClose={() => setPresentationInquiry(null)}
+          initialType={presentationInquiry === 'enterprise' ? 'enterprise' : 'startup'}
+        />
+      </>
+    );
+  }
 
   return (
     <ComicLightboxProvider>
